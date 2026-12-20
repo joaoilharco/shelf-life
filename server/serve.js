@@ -1,7 +1,10 @@
 const http = require('http')
+const crypto = require('crypto')
 const mongodb = require('mongodb')
 const client = new mongodb.MongoClient('mongodb://localhost:27017')
 const database = client.db('shelflife')
+
+const SESSION_DAYS = 30
 
 // Startup
 async function main() {
@@ -13,19 +16,120 @@ async function main() {
 	await client.connect()
 	console.log('Connected to MongoDB')
 
+	// Two users can't have the same username
+	await database.collection('users').createIndex({ username: 1 }, { unique: true })
+	// MongoDB deletes each session by itself when its expiresAt date has passed
+	await database.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+
 	http.createServer(serve).listen(3000)
 	console.log('Server running on http://localhost:3000')
 }
 
 async function serve(message, response) {
-	if (message.method == 'GET' && message.url == '/api') {
-		sendJson(response, 200, { status: 'ok' })
-	} else {
-		sendJson(response, 404, { error: 'Not found' })
+	try {
+		if (message.method == 'GET' && message.url == '/api')
+			sendJson(response, 200, { status: 'ok' })
+		else if (message.method == 'POST' && message.url == '/api/users')
+			await createUser(message, response)
+		else if (message.method == 'POST' && message.url == '/api/sessions')
+			await login(message, response)
+		else if (message.method == 'DELETE' && message.url == '/api/sessions')
+			await logout(message, response)
+		else
+			sendJson(response, 404, { error: 'Not found' })
+	} catch (error) {
+		console.error(error)
+		sendJson(response, 500, { error: 'Something went wrong on the server' })
 	}
 }
 
+// Users and sessions
+async function createUser(message, response) {
+	let { username, password } = await readBody(message)
+
+	if (typeof username != 'string' || username.trim().length < 3)
+		return sendJson(response, 400, { error: 'Username must have at least 3 characters' })
+	if (typeof password != 'string' || password.length < 6)
+		return sendJson(response, 400, { error: 'Password must have at least 6 characters' })
+
+	username = username.trim().toLowerCase()
+	let users = database.collection('users')
+
+	if (await users.findOne({ username }))
+		return sendJson(response, 409, { error: 'That username is already taken' })
+
+	let salt = crypto.randomBytes(16).toString('hex')
+	let result = await users.insertOne({
+		username,
+		passwordHash: hashPassword(password, salt),
+		salt,
+		createdAt: new Date()
+	})
+
+	// Creating an account also logs the user in
+	let token = await createSession(result.insertedId)
+	sendJson(response, 201, { token, username })
+}
+
+async function login(message, response) {
+	let { username, password } = await readBody(message)
+
+	if (typeof username != 'string' || typeof password != 'string')
+		return sendJson(response, 400, { error: 'Username and password are required' })
+
+	let user = await database.collection('users').findOne({ username: username.trim().toLowerCase() })
+
+	if (!user || hashPassword(password, user.salt) != user.passwordHash)
+		return sendJson(response, 401, { error: 'Wrong username or password' })
+
+	let token = await createSession(user._id)
+	sendJson(response, 200, { token, username: user.username })
+}
+
+async function logout(message, response) {
+	let token = getToken(message)
+	if (token)
+		await database.collection('sessions').deleteOne({ _id: token })
+
+	sendJson(response, 200, { loggedOut: true })
+}
+
+// The token is a long random text. The app keeps it and sends it in every request to say who is logged in.
+async function createSession(userId) {
+	let token = crypto.randomBytes(32).toString('hex')
+	let expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000)
+
+	await database.collection('sessions').insertOne({ _id: token, userId, expiresAt })
+	return token
+}
+
+// The password itself is never saved, only its hash. The salt makes two equal passwords have different hashes.
+function hashPassword(password, salt) {
+	return crypto.scryptSync(password, salt, 64).toString('hex')
+}
+
 // Helpers
+// The app sends the token in the header "Authorization: Bearer <token>"
+function getToken(message) {
+	let header = message.headers['authorization'] || ''
+	return header.startsWith('Bearer ') ? header.slice(7) : null
+}
+
+// Reads the JSON sent in the body of a POST/PATCH request. Returns {} if there is none or it is invalid.
+function readBody(message) {
+	return new Promise(resolve => {
+		let body = ''
+		message.on('data', chunk => body += chunk)
+		message.on('end', () => {
+			try {
+				resolve(JSON.parse(body) || {})
+			} catch {
+				resolve({})
+			}
+		})
+	})
+}
+
 function sendJson(response, statusCode, data) {
 	response.writeHead(statusCode, { 'Content-Type': 'application/json' })
 	response.end(JSON.stringify(data))
