@@ -1,0 +1,9 @@
+{
+  "name": "shelf-life-server",
+  "scripts": {
+    "start": "node serve.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1"
+  }
+}
