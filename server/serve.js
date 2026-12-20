@@ -33,6 +33,8 @@ async function serve(message, response) {
 			await createUser(message, response)
 		else if (message.method == 'POST' && message.url == '/api/sessions')
 			await login(message, response)
+		else if (message.method == 'GET' && message.url == '/api/sessions')
+			await getCurrentUser(message, response)
 		else if (message.method == 'DELETE' && message.url == '/api/sessions')
 			await logout(message, response)
 		else
@@ -86,6 +88,16 @@ async function login(message, response) {
 	sendJson(response, 200, { token, username: user.username })
 }
 
+// The app calls this when it opens, to know if the saved token is still valid
+async function getCurrentUser(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let user = await database.collection('users').findOne({ _id: userId })
+	sendJson(response, 200, { username: user.username })
+}
+
 async function logout(message, response) {
 	let token = getToken(message)
 	if (token)
@@ -109,6 +121,19 @@ function hashPassword(password, salt) {
 }
 
 // Helpers
+// Returns the _id of the logged in user, or null if the token is missing, wrong or expired.
+// Every route that only works for a logged in user starts with:
+//   let userId = await getUserId(message)
+//   if (!userId) return sendJson(response, 401, { error: 'You need to log in' })
+async function getUserId(message) {
+	let token = getToken(message)
+	if (!token)
+		return null
+
+	let session = await database.collection('sessions').findOne({ _id: token, expiresAt: { $gt: new Date() } })
+	return session ? session.userId : null
+}
+
 // The app sends the token in the header "Authorization: Bearer <token>"
 function getToken(message) {
 	let header = message.headers['authorization'] || ''
