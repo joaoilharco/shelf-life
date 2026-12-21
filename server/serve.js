@@ -56,6 +56,12 @@ async function serve(message, response) {
 			await suggestRecipes(message, response)
 		else if (message.method == 'GET' && message.url.startsWith('/api/recipes/'))
 			await getRecipe(message, response)
+		else if (message.method == 'GET' && message.url == '/api/shopping')
+			await listShoppingItems(message, response)
+		else if (message.method == 'POST' && message.url == '/api/shopping')
+			await addShoppingItem(message, response)
+		else if (message.method == 'PATCH' && message.url.startsWith('/api/shopping/'))
+			await checkShoppingItem(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -422,6 +428,81 @@ async function getRecipe(message, response) {
 	})
 
 	sendJson(response, 200, recipe)
+}
+
+// Shopping list
+// Items to buy first, in alphabetical order
+async function listShoppingItems(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let shoppingItems = await database.collection('shoppingItems')
+		.find({ userId })
+		.sort({ checked: 1, name: 1 })
+		.toArray()
+
+	sendJson(response, 200, shoppingItems)
+}
+
+// The app sends { ingredientId } and, optionally, name, quantity and unit
+async function addShoppingItem(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let fields = await readBody(message)
+
+	// Every item is an ingredient, so it can go to the pantry later
+	let ingredient = await findIngredient(fields.ingredientId)
+	if (!ingredient)
+		return sendJson(response, 400, { error: 'Choose an ingredient from the list' })
+
+	// Same rules as products
+	let error = findProductError(fields)
+	if (error)
+		return sendJson(response, 400, { error })
+
+	let shoppingItem = {
+		userId,
+		ingredientId: ingredient._id,
+		name: fields.name ? fields.name.trim() : ingredient.name,
+		// 1 unit by default
+		quantity: fields.quantity || 1,
+		unit: fields.unit || 'unit',
+		checked: false
+	}
+
+	let result = await database.collection('shoppingItems').insertOne(shoppingItem)
+	shoppingItem._id = result.insertedId
+	sendJson(response, 201, shoppingItem)
+}
+
+// The app sends { checked: true } or { checked: false }
+async function checkShoppingItem(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let shoppingItemId = getIdFromUrl(message.url)
+	if (!shoppingItemId)
+		return sendJson(response, 404, { error: 'Shopping item not found' })
+
+	let { checked } = await readBody(message)
+	if (typeof checked != 'boolean')
+		return sendJson(response, 400, { error: 'Checked must be true or false' })
+
+	// userId too, so users only change their own items
+	let shoppingItem = await database.collection('shoppingItems').findOneAndUpdate(
+		{ _id: shoppingItemId, userId },
+		{ $set: { checked } },
+		{ returnDocument: 'after' }
+	)
+
+	if (!shoppingItem)
+		return sendJson(response, 404, { error: 'Shopping item not found' })
+
+	sendJson(response, 200, shoppingItem)
 }
 
 // Helpers
