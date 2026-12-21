@@ -62,6 +62,8 @@ async function serve(message, response) {
 			await addShoppingItem(message, response)
 		else if (message.method == 'PATCH' && message.url.startsWith('/api/shopping/'))
 			await checkShoppingItem(message, response)
+		else if (message.method == 'POST' && message.url == '/api/shopping/buy')
+			await buyShoppingItems(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -503,6 +505,45 @@ async function checkShoppingItem(message, response) {
 		return sendJson(response, 404, { error: 'Shopping item not found' })
 
 	sendJson(response, 200, shoppingItem)
+}
+
+// Checked items go to the pantry and leave the list
+async function buyShoppingItems(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let checkedItems = await database.collection('shoppingItems').find({ userId, checked: true }).toArray()
+	if (checkedItems.length == 0)
+		return sendJson(response, 400, { error: 'Check the items you bought first' })
+
+	let products = []
+	for (let shoppingItem of checkedItems) {
+		let ingredient = await database.collection('ingredients').findOne({ _id: shoppingItem.ingredientId })
+
+		let product = {
+			userId,
+			ingredientId: shoppingItem.ingredientId,
+			name: shoppingItem.name,
+			quantity: shoppingItem.quantity,
+			unit: shoppingItem.unit,
+			// Can be changed later
+			location: 'cupboard',
+			// Today + the days the ingredient usually lasts, or 7 if the ingredient no longer exists
+			expiresAt: daysFromToday(ingredient ? ingredient.shelfDays : 7),
+			status: 'active',
+			addedAt: new Date()
+		}
+
+		let result = await database.collection('products').insertOne(product)
+		product._id = result.insertedId
+		products.push(product)
+	}
+
+	let checkedItemIds = checkedItems.map(shoppingItem => shoppingItem._id)
+	await database.collection('shoppingItems').deleteMany({ _id: { $in: checkedItemIds }, userId })
+
+	sendJson(response, 201, products)
 }
 
 // Helpers
