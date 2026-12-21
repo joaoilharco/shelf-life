@@ -43,6 +43,8 @@ async function serve(message, response) {
 			await listProducts(message, response)
 		else if (message.method == 'POST' && message.url == '/api/products')
 			await addProduct(message, response)
+		else if (message.method == 'PATCH' && message.url.startsWith('/api/products/'))
+			await editProduct(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -179,6 +181,51 @@ async function addProduct(message, response) {
 	sendJson(response, 201, product)
 }
 
+// The app sends only the fields that change. Using part of a product is sending a smaller quantity,
+// e.g. 1 l of milk, after using 200 ml: { quantity: 0.8 }
+async function editProduct(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let productId = getIdFromUrl(message.url)
+	if (!productId)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	let fields = await readBody(message)
+	let error = findProductError(fields)
+	if (error)
+		return sendJson(response, 400, { error })
+
+	// Only these fields can be changed, anything else that is sent is ignored
+	let changes = {}
+	if ('name' in fields)
+		changes.name = fields.name.trim()
+	if ('quantity' in fields)
+		changes.quantity = fields.quantity
+	if ('unit' in fields)
+		changes.unit = fields.unit
+	if ('location' in fields)
+		changes.location = fields.location
+	if ('expiresAt' in fields)
+		changes.expiresAt = new Date(fields.expiresAt)
+
+	if (Object.keys(changes).length == 0)
+		return sendJson(response, 400, { error: 'Nothing to change' })
+
+	// Searching by userId too makes sure a user can only change their own products
+	let product = await database.collection('products').findOneAndUpdate(
+		{ _id: productId, userId, status: 'active' },
+		{ $set: changes },
+		{ returnDocument: 'after' }
+	)
+
+	if (!product)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	sendJson(response, 200, product)
+}
+
 // Checks the product fields that were sent. Returns the error to show the user, or null if they are all fine.
 // Fields that were not sent are not checked, so editing can send only the ones that change.
 function findProductError(fields) {
@@ -211,6 +258,12 @@ function daysFromToday(days) {
 	date.setUTCHours(0, 0, 0, 0)
 	date.setUTCDate(date.getUTCDate() + days)
 	return date
+}
+
+// Returns the id at the end of a url like /api/products/<id> as a MongoDB ObjectId, or null if it is not valid
+function getIdFromUrl(url) {
+	let id = url.split('/').pop()
+	return mongodb.ObjectId.isValid(id) ? new mongodb.ObjectId(id) : null
 }
 
 // Returns the _id of the logged in user, or null if the token is missing, wrong or expired.
