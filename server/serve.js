@@ -29,7 +29,9 @@ async function main() {
 
 async function serve(message, response) {
 	try {
-		if (message.method == 'GET' && message.url == '/api')
+		if (message.method == 'OPTIONS')
+			allowApp(response)
+		else if (message.method == 'GET' && message.url == '/api')
 			sendJson(response, 200, { status: 'ok' })
 		else if (message.method == 'POST' && message.url == '/api/users')
 			await createUser(message, response)
@@ -596,9 +598,24 @@ function readBody(message) {
 	})
 }
 
+// "Access-Control-Allow-Origin: *" lets the app read the answer, even though its page is not from this server (CORS)
 function sendJson(response, statusCode, data) {
-	response.writeHead(statusCode, { 'Content-Type': 'application/json' })
+	response.writeHead(statusCode, {
+		'Content-Type': 'application/json',
+		'Access-Control-Allow-Origin': '*'
+	})
 	response.end(JSON.stringify(data))
+}
+
+// Before a POST, PATCH or DELETE, or a request with a token, the app's browser first sends an OPTIONS request
+// to ask if it may send it. This answers which methods and headers the app is allowed to use.
+function allowApp(response) {
+	response.writeHead(204, {
+		'Access-Control-Allow-Origin': '*',
+		'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
+		'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+	})
+	response.end()
 }
 
 main()
