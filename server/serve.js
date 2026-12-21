@@ -5,6 +5,8 @@ const client = new mongodb.MongoClient('mongodb://localhost:27017')
 const database = client.db('shelflife')
 
 const SESSION_DAYS = 30
+const UNITS = ['unit', 'g', 'kg', 'ml', 'l']
+const LOCATIONS = ['fridge', 'freezer', 'cupboard']
 
 // Startup
 async function main() {
@@ -39,6 +41,8 @@ async function serve(message, response) {
 			await logout(message, response)
 		else if (message.method == 'GET' && message.url == '/api/products')
 			await listProducts(message, response)
+		else if (message.method == 'POST' && message.url == '/api/products')
+			await addProduct(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -137,7 +141,78 @@ async function listProducts(message, response) {
 	sendJson(response, 200, products)
 }
 
+// The app sends { ingredientId, quantity, unit, location } and, if the user wants, name and expiresAt ("2026-12-31")
+async function addProduct(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let fields = await readBody(message)
+
+	// Every product is one of the ingredients, so the recipes know what the user has at home
+	let ingredient = await findIngredient(fields.ingredientId)
+	if (!ingredient)
+		return sendJson(response, 400, { error: 'Choose an ingredient from the list' })
+	if (!('quantity' in fields) || !('unit' in fields) || !('location' in fields))
+		return sendJson(response, 400, { error: 'Quantity, unit and location are required' })
+
+	let error = findProductError(fields)
+	if (error)
+		return sendJson(response, 400, { error })
+
+	let product = {
+		userId,
+		ingredientId: ingredient._id,
+		// The user can give the product their own name (e.g. "Oat milk"), if not it gets the ingredient name
+		name: fields.name ? fields.name.trim() : ingredient.name,
+		quantity: fields.quantity,
+		unit: fields.unit,
+		location: fields.location,
+		// Without a date, the suggested one is today + the days the ingredient usually lasts
+		expiresAt: fields.expiresAt ? new Date(fields.expiresAt) : daysFromToday(ingredient.shelfDays),
+		status: 'active',
+		addedAt: new Date()
+	}
+
+	let result = await database.collection('products').insertOne(product)
+	product._id = result.insertedId
+	sendJson(response, 201, product)
+}
+
+// Checks the product fields that were sent. Returns the error to show the user, or null if they are all fine.
+// Fields that were not sent are not checked, so editing can send only the ones that change.
+function findProductError(fields) {
+	if ('name' in fields && (typeof fields.name != 'string' || fields.name.trim() == ''))
+		return 'Name cannot be empty'
+	if ('quantity' in fields && (typeof fields.quantity != 'number' || fields.quantity <= 0))
+		return 'Quantity must be a number above 0'
+	if ('unit' in fields && !UNITS.includes(fields.unit))
+		return `Unit must be one of: ${UNITS.join(', ')}`
+	if ('location' in fields && !LOCATIONS.includes(fields.location))
+		return `Location must be one of: ${LOCATIONS.join(', ')}`
+	if ('expiresAt' in fields && (typeof fields.expiresAt != 'string' || isNaN(new Date(fields.expiresAt))))
+		return 'Expiry date is not valid'
+
+	return null
+}
+
+// Returns the ingredient with that _id, or null if the id is missing or does not exist
+async function findIngredient(ingredientId) {
+	if (!mongodb.ObjectId.isValid(ingredientId))
+		return null
+
+	return await database.collection('ingredients').findOne({ _id: new mongodb.ObjectId(ingredientId) })
+}
+
 // Helpers
+// The date of today plus some days, at midnight (UTC), the same way as dates sent by the app ("2026-12-31")
+function daysFromToday(days) {
+	let date = new Date()
+	date.setUTCHours(0, 0, 0, 0)
+	date.setUTCDate(date.getUTCDate() + days)
+	return date
+}
+
 // Returns the _id of the logged in user, or null if the token is missing, wrong or expired.
 // Every route that only works for a logged in user starts with:
 //   let userId = await getUserId(message)
