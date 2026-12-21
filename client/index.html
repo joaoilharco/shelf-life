@@ -26,6 +26,18 @@
 
 			<section class="screen" id="recipes" hidden>
 				<h2>Suggested for you</h2>
+				<p class="intro">Recipes that use what expires first are at the top.</p>
+				<p class="notice" hidden></p>
+				<div class="list"></div>
+
+				<!-- Card copied for each recipe -->
+				<template id="recipe-card">
+					<article class="card">
+						<h3 class="title"></h3>
+						<p class="details"></p>
+						<ul class="products"></ul>
+					</article>
+				</template>
 			</section>
 
 			<section class="screen" id="shopping" hidden>

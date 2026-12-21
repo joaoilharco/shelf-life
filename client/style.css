@@ -4,6 +4,7 @@
 	--green-light: #2e6146;
 	--cream: #fdf9ef;
 	--text: #1d1d1b;
+	--grey: #5b5b57;
 }
 
 * {
@@ -67,5 +68,51 @@ main {
 		margin: 0;
 		font-family: Georgia, serif;
 		font-size: 32px;
+	}
+}
+
+/* Recipes screen */
+#recipes {
+	.intro {
+		margin: 8px 0 24px;
+		color: var(--grey);
+	}
+
+	.notice {
+		padding: 16px;
+		border-radius: 12px;
+		background: white;
+	}
+
+	/* As many 260px columns as fit */
+	.list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		gap: 16px;
+	}
+
+	.card {
+		padding: 20px;
+		border-radius: 12px;
+		background: white;
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+
+		.title {
+			margin: 0 0 4px;
+			font-family: Georgia, serif;
+			font-size: 20px;
+		}
+
+		.details {
+			margin: 0 0 12px;
+			font-size: 14px;
+			color: var(--grey);
+		}
+
+		.products {
+			margin: 0;
+			padding-left: 18px;
+			font-size: 14px;
+		}
 	}
 }
