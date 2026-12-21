@@ -37,6 +37,8 @@ async function serve(message, response) {
 			await getCurrentUser(message, response)
 		else if (message.method == 'DELETE' && message.url == '/api/sessions')
 			await logout(message, response)
+		else if (message.method == 'GET' && message.url == '/api/products')
+			await listProducts(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -118,6 +120,21 @@ async function createSession(userId) {
 // The password itself is never saved, only its hash. The salt makes two equal passwords have different hashes.
 function hashPassword(password, salt) {
 	return crypto.scryptSync(password, salt, 64).toString('hex')
+}
+
+// Products
+// The pantry: the products the user still has at home, the ones that expire first at the top
+async function listProducts(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let products = await database.collection('products')
+		.find({ userId, status: 'active' })
+		.sort({ expiresAt: 1 })
+		.toArray()
+
+	sendJson(response, 200, products)
 }
 
 // Helpers
