@@ -51,6 +51,11 @@ async function serve(message, response) {
 			await wasteProduct(message, response)
 		else if (message.method == 'GET' && message.url.startsWith('/api/ingredients'))
 			await searchIngredients(message, response)
+		// Must come before /api/recipes/<id>
+		else if (message.method == 'GET' && message.url == '/api/recipes/suggestions')
+			await suggestRecipes(message, response)
+		else if (message.method == 'GET' && message.url.startsWith('/api/recipes/'))
+			await getRecipe(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -339,6 +344,84 @@ async function searchIngredients(message, response) {
 
 	// The list under the input only has room for a few suggestions
 	sendJson(response, 200, matchingIngredients.slice(0, 10))
+}
+
+// Recipes
+// Recipes that use the user's products, the most urgent first
+async function suggestRecipes(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	// Sorted by expiry date, so the first one is the most urgent
+	let products = await database.collection('products')
+		.find({ userId, status: 'active' })
+		.sort({ expiresAt: 1 })
+		.toArray()
+
+	let recipes = await database.collection('recipes').find().toArray()
+
+	let suggestions = []
+	for (let recipe of recipes) {
+		// The user's products that this recipe uses
+		let usedProducts = products.filter(product =>
+			recipe.ingredients.some(ingredient => ingredient.ingredientId.equals(product.ingredientId))
+		)
+
+		// Skip recipes that use none of them
+		if (usedProducts.length == 0)
+			continue
+
+		suggestions.push({
+			_id: recipe._id,
+			title: recipe.title,
+			minutes: recipe.minutes,
+			servings: recipe.servings,
+			usedProducts: usedProducts.map(product => ({ _id: product._id, name: product.name, expiresAt: product.expiresAt })),
+			soonestExpiresAt: usedProducts[0].expiresAt
+		})
+	}
+
+	// Most urgent first, then the one that uses more products
+	suggestions.sort((first, second) => {
+		if (first.soonestExpiresAt - second.soonestExpiresAt != 0)
+			return first.soonestExpiresAt - second.soonestExpiresAt
+		return second.usedProducts.length - first.usedProducts.length
+	})
+
+	sendJson(response, 200, suggestions)
+}
+
+// The full recipe, loaded when the user opens it, with the ingredient names and which ones are at home
+async function getRecipe(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let recipeId = getIdFromUrl(message.url)
+	if (!recipeId)
+		return sendJson(response, 404, { error: 'Recipe not found' })
+
+	let recipe = await database.collection('recipes').findOne({ _id: recipeId })
+	if (!recipe)
+		return sendJson(response, 404, { error: 'Recipe not found' })
+
+	let ingredientIds = recipe.ingredients.map(ingredient => ingredient.ingredientId)
+	let ingredients = await database.collection('ingredients').find({ _id: { $in: ingredientIds } }).toArray()
+	let products = await database.collection('products').find({ userId, status: 'active' }).toArray()
+
+	recipe.ingredients = recipe.ingredients.map(recipeIngredient => {
+		let ingredient = ingredients.find(ingredient => ingredient._id.equals(recipeIngredient.ingredientId))
+		return {
+			ingredientId: recipeIngredient.ingredientId,
+			name: ingredient ? ingredient.name : 'Unknown ingredient',
+			amount: recipeIngredient.amount,
+			unit: recipeIngredient.unit,
+			atHome: products.some(product => product.ingredientId.equals(recipeIngredient.ingredientId))
+		}
+	})
+
+	sendJson(response, 200, recipe)
 }
 
 // Helpers
