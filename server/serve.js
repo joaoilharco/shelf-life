@@ -45,6 +45,10 @@ async function serve(message, response) {
 			await addProduct(message, response)
 		else if (message.method == 'PATCH' && message.url.startsWith('/api/products/'))
 			await editProduct(message, response)
+		else if (message.method == 'POST' && message.url.startsWith('/api/products/') && message.url.endsWith('/finish'))
+			await finishProduct(message, response)
+		else if (message.method == 'POST' && message.url.startsWith('/api/products/') && message.url.endsWith('/waste'))
+			await wasteProduct(message, response)
 		else if (message.method == 'GET' && message.url.startsWith('/api/ingredients'))
 			await searchIngredients(message, response)
 		else
@@ -228,6 +232,64 @@ async function editProduct(message, response) {
 	sendJson(response, 200, product)
 }
 
+// The product ran out: it leaves the pantry and goes to the shopping list, so the user remembers to buy it again
+async function finishProduct(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let productId = getIdFromUrl(message.url)
+	if (!productId)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	// The product is not deleted, only marked as finished, so it can still be counted in the statistics
+	let product = await database.collection('products').findOneAndUpdate(
+		{ _id: productId, userId, status: 'active' },
+		{ $set: { status: 'finished' } }
+	)
+
+	if (!product)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	// The shopping item copies what it needs from the product, it does not need to know which product it came from.
+	// The quantity left is usually very little (e.g. 0.2 l of milk), so the list always says to buy 1 of it.
+	let shoppingItem = {
+		userId,
+		ingredientId: product.ingredientId,
+		name: product.name,
+		quantity: 1,
+		unit: 'unit',
+		checked: false
+	}
+
+	let result = await database.collection('shoppingItems').insertOne(shoppingItem)
+	shoppingItem._id = result.insertedId
+	sendJson(response, 201, shoppingItem)
+}
+
+// The product went bad and was thrown away: it leaves the pantry but does not go to the shopping list
+async function wasteProduct(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let productId = getIdFromUrl(message.url)
+	if (!productId)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	// Like finished products, wasted ones are kept, so the statistics can count how much food was wasted
+	let product = await database.collection('products').findOneAndUpdate(
+		{ _id: productId, userId, status: 'active' },
+		{ $set: { status: 'wasted' } },
+		{ returnDocument: 'after' }
+	)
+
+	if (!product)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	sendJson(response, 200, product)
+}
+
 // Checks the product fields that were sent. Returns the error to show the user, or null if they are all fine.
 // Fields that were not sent are not checked, so editing can send only the ones that change.
 function findProductError(fields) {
@@ -288,9 +350,10 @@ function daysFromToday(days) {
 	return date
 }
 
-// Returns the id at the end of a url like /api/products/<id> as a MongoDB ObjectId, or null if it is not valid
+// Returns the id in a url like /api/products/<id> or /api/products/<id>/finish as a MongoDB ObjectId,
+// or null if it is not valid. Splitting the url by "/" gives ['', 'api', 'products', '<id>', ...], so the id is at position 3.
 function getIdFromUrl(url) {
-	let id = url.split('/').pop()
+	let id = url.split('/')[3]
 	return mongodb.ObjectId.isValid(id) ? new mongodb.ObjectId(id) : null
 }
 
