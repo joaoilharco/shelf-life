@@ -45,6 +45,8 @@ async function serve(message, response) {
 			await addProduct(message, response)
 		else if (message.method == 'PATCH' && message.url.startsWith('/api/products/'))
 			await editProduct(message, response)
+		else if (message.method == 'GET' && message.url.startsWith('/api/ingredients'))
+			await searchIngredients(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -249,6 +251,32 @@ async function findIngredient(ingredientId) {
 		return null
 
 	return await database.collection('ingredients').findOne({ _id: new mongodb.ObjectId(ingredientId) })
+}
+
+// Ingredients
+// The autocomplete of the product form: the app sends what the user typed, e.g. /api/ingredients?search=mil
+// and gets the ingredients that have that text in their name (Milk, Almond milk...), in alphabetical order
+async function searchIngredients(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let url = new URL(message.url, 'http://localhost')
+	let search = (url.searchParams.get('search') || '').trim().toLowerCase()
+
+	// Nothing typed yet, so there is nothing to suggest
+	if (search == '')
+		return sendJson(response, 200, [])
+
+	let ingredients = await database.collection('ingredients')
+		.find()
+		.sort({ name: 1 })
+		.toArray()
+
+	let matchingIngredients = ingredients.filter(ingredient => ingredient.name.toLowerCase().includes(search))
+
+	// The list under the input only has room for a few suggestions
+	sendJson(response, 200, matchingIngredients.slice(0, 10))
 }
 
 // Helpers
