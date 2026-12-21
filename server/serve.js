@@ -47,6 +47,8 @@ async function serve(message, response) {
 			await editProduct(message, response)
 		else if (message.method == 'POST' && message.url.startsWith('/api/products/') && message.url.endsWith('/finish'))
 			await finishProduct(message, response)
+		else if (message.method == 'POST' && message.url.startsWith('/api/products/') && message.url.endsWith('/waste'))
+			await wasteProduct(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -261,6 +263,29 @@ async function finishProduct(message, response) {
 	let result = await database.collection('shoppingItems').insertOne(shoppingItem)
 	shoppingItem._id = result.insertedId
 	sendJson(response, 201, shoppingItem)
+}
+
+// The product went bad and was thrown away: it leaves the pantry but does not go to the shopping list
+async function wasteProduct(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let productId = getIdFromUrl(message.url)
+	if (!productId)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	// Like finished products, wasted ones are kept, so the statistics can count how much food was wasted
+	let product = await database.collection('products').findOneAndUpdate(
+		{ _id: productId, userId, status: 'active' },
+		{ $set: { status: 'wasted' } },
+		{ returnDocument: 'after' }
+	)
+
+	if (!product)
+		return sendJson(response, 404, { error: 'Product not found' })
+
+	sendJson(response, 200, product)
 }
 
 // Checks the product fields that were sent. Returns the error to show the user, or null if they are all fine.
