@@ -1,0 +1,66 @@
+/* Colours of the Milestone 1 mockups */
+:root {
+	--green: #1f4a33;
+	--green-light: #2e6146;
+	--cream: #fdf9ef;
+	--text: #1d1d1b;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	height: 100vh;
+	display: flex;
+	font-family: system-ui, sans-serif;
+	color: var(--text);
+	background: var(--cream);
+}
+
+/* Menu on the left */
+nav {
+	width: 220px;
+	padding: 24px 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	color: white;
+	background: var(--green);
+
+	h1 {
+		margin: 0 0 24px 12px;
+		font-family: Georgia, serif;
+		font-size: 22px;
+	}
+
+	button {
+		padding: 10px 12px;
+		border: none;
+		border-radius: 8px;
+		font: inherit;
+		text-align: left;
+		color: inherit;
+		background: none;
+		cursor: pointer;
+
+		&:hover,
+		&.active {
+			background: var(--green-light);
+		}
+	}
+}
+
+/* The open screen */
+main {
+	flex: 1;
+	padding: 32px 40px;
+	overflow-y: auto;
+
+	h2 {
+		margin: 0;
+		font-family: Georgia, serif;
+		font-size: 32px;
+	}
+}

@@ -3,8 +3,30 @@
 	<head>
 		<meta charset="utf-8">
 		<title>Shelf Life</title>
+		<link rel="stylesheet" href="style.css">
+		<script src="app.js" defer></script>
 	</head>
 	<body>
-		<h1>Shelf Life</h1>
+		<nav>
+			<h1>Shelf Life</h1>
+			<button data-screen="pantry">Pantry</button>
+			<button data-screen="recipes">Recipes</button>
+			<button data-screen="shopping">Shopping list</button>
+		</nav>
+
+		<main>
+			<!-- Each screen is a section. Only one is visible at a time, the others have the "hidden" attribute. -->
+			<section class="screen" id="pantry">
+				<h2>My pantry</h2>
+			</section>
+
+			<section class="screen" id="recipes" hidden>
+				<h2>Suggested for you</h2>
+			</section>
+
+			<section class="screen" id="shopping" hidden>
+				<h2>Shopping list</h2>
+			</section>
+		</main>
 	</body>
 </html>
