@@ -10,6 +10,11 @@
 	box-sizing: border-box;
 }
 
+/* Without this, "display: flex" below would show the menu even when it has the hidden attribute */
+[hidden] {
+	display: none;
+}
+
 body {
 	margin: 0;
 	height: 100vh;
