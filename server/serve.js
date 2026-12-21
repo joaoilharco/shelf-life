@@ -51,6 +51,19 @@ async function serve(message, response) {
 			await wasteProduct(message, response)
 		else if (message.method == 'GET' && message.url.startsWith('/api/ingredients'))
 			await searchIngredients(message, response)
+		// Must come before /api/recipes/<id>
+		else if (message.method == 'GET' && message.url == '/api/recipes/suggestions')
+			await suggestRecipes(message, response)
+		else if (message.method == 'GET' && message.url.startsWith('/api/recipes/'))
+			await getRecipe(message, response)
+		else if (message.method == 'GET' && message.url == '/api/shopping')
+			await listShoppingItems(message, response)
+		else if (message.method == 'POST' && message.url == '/api/shopping')
+			await addShoppingItem(message, response)
+		else if (message.method == 'PATCH' && message.url.startsWith('/api/shopping/'))
+			await checkShoppingItem(message, response)
+		else if (message.method == 'POST' && message.url == '/api/shopping/buy')
+			await buyShoppingItems(message, response)
 		else
 			sendJson(response, 404, { error: 'Not found' })
 	} catch (error) {
@@ -339,6 +352,198 @@ async function searchIngredients(message, response) {
 
 	// The list under the input only has room for a few suggestions
 	sendJson(response, 200, matchingIngredients.slice(0, 10))
+}
+
+// Recipes
+// Recipes that use the user's products, the most urgent first
+async function suggestRecipes(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	// Sorted by expiry date, so the first one is the most urgent
+	let products = await database.collection('products')
+		.find({ userId, status: 'active' })
+		.sort({ expiresAt: 1 })
+		.toArray()
+
+	let recipes = await database.collection('recipes').find().toArray()
+
+	let suggestions = []
+	for (let recipe of recipes) {
+		// The user's products that this recipe uses
+		let usedProducts = products.filter(product =>
+			recipe.ingredients.some(ingredient => ingredient.ingredientId.equals(product.ingredientId))
+		)
+
+		// Skip recipes that use none of them
+		if (usedProducts.length == 0)
+			continue
+
+		suggestions.push({
+			_id: recipe._id,
+			title: recipe.title,
+			minutes: recipe.minutes,
+			servings: recipe.servings,
+			usedProducts: usedProducts.map(product => ({ _id: product._id, name: product.name, expiresAt: product.expiresAt })),
+			soonestExpiresAt: usedProducts[0].expiresAt
+		})
+	}
+
+	// Most urgent first, then the one that uses more products
+	suggestions.sort((first, second) => {
+		if (first.soonestExpiresAt - second.soonestExpiresAt != 0)
+			return first.soonestExpiresAt - second.soonestExpiresAt
+		return second.usedProducts.length - first.usedProducts.length
+	})
+
+	sendJson(response, 200, suggestions)
+}
+
+// The full recipe, loaded when the user opens it, with the ingredient names and which ones are at home
+async function getRecipe(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let recipeId = getIdFromUrl(message.url)
+	if (!recipeId)
+		return sendJson(response, 404, { error: 'Recipe not found' })
+
+	let recipe = await database.collection('recipes').findOne({ _id: recipeId })
+	if (!recipe)
+		return sendJson(response, 404, { error: 'Recipe not found' })
+
+	let ingredientIds = recipe.ingredients.map(ingredient => ingredient.ingredientId)
+	let ingredients = await database.collection('ingredients').find({ _id: { $in: ingredientIds } }).toArray()
+	let products = await database.collection('products').find({ userId, status: 'active' }).toArray()
+
+	recipe.ingredients = recipe.ingredients.map(recipeIngredient => {
+		let ingredient = ingredients.find(ingredient => ingredient._id.equals(recipeIngredient.ingredientId))
+		return {
+			ingredientId: recipeIngredient.ingredientId,
+			name: ingredient ? ingredient.name : 'Unknown ingredient',
+			amount: recipeIngredient.amount,
+			unit: recipeIngredient.unit,
+			atHome: products.some(product => product.ingredientId.equals(recipeIngredient.ingredientId))
+		}
+	})
+
+	sendJson(response, 200, recipe)
+}
+
+// Shopping list
+// Items to buy first, in alphabetical order
+async function listShoppingItems(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let shoppingItems = await database.collection('shoppingItems')
+		.find({ userId })
+		.sort({ checked: 1, name: 1 })
+		.toArray()
+
+	sendJson(response, 200, shoppingItems)
+}
+
+// The app sends { ingredientId } and, optionally, name, quantity and unit
+async function addShoppingItem(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let fields = await readBody(message)
+
+	// Every item is an ingredient, so it can go to the pantry later
+	let ingredient = await findIngredient(fields.ingredientId)
+	if (!ingredient)
+		return sendJson(response, 400, { error: 'Choose an ingredient from the list' })
+
+	// Same rules as products
+	let error = findProductError(fields)
+	if (error)
+		return sendJson(response, 400, { error })
+
+	let shoppingItem = {
+		userId,
+		ingredientId: ingredient._id,
+		name: fields.name ? fields.name.trim() : ingredient.name,
+		// 1 unit by default
+		quantity: fields.quantity || 1,
+		unit: fields.unit || 'unit',
+		checked: false
+	}
+
+	let result = await database.collection('shoppingItems').insertOne(shoppingItem)
+	shoppingItem._id = result.insertedId
+	sendJson(response, 201, shoppingItem)
+}
+
+// The app sends { checked: true } or { checked: false }
+async function checkShoppingItem(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let shoppingItemId = getIdFromUrl(message.url)
+	if (!shoppingItemId)
+		return sendJson(response, 404, { error: 'Shopping item not found' })
+
+	let { checked } = await readBody(message)
+	if (typeof checked != 'boolean')
+		return sendJson(response, 400, { error: 'Checked must be true or false' })
+
+	// userId too, so users only change their own items
+	let shoppingItem = await database.collection('shoppingItems').findOneAndUpdate(
+		{ _id: shoppingItemId, userId },
+		{ $set: { checked } },
+		{ returnDocument: 'after' }
+	)
+
+	if (!shoppingItem)
+		return sendJson(response, 404, { error: 'Shopping item not found' })
+
+	sendJson(response, 200, shoppingItem)
+}
+
+// Checked items go to the pantry and leave the list
+async function buyShoppingItems(message, response) {
+	let userId = await getUserId(message)
+	if (!userId)
+		return sendJson(response, 401, { error: 'You need to log in' })
+
+	let checkedItems = await database.collection('shoppingItems').find({ userId, checked: true }).toArray()
+	if (checkedItems.length == 0)
+		return sendJson(response, 400, { error: 'Check the items you bought first' })
+
+	let products = []
+	for (let shoppingItem of checkedItems) {
+		let ingredient = await database.collection('ingredients').findOne({ _id: shoppingItem.ingredientId })
+
+		let product = {
+			userId,
+			ingredientId: shoppingItem.ingredientId,
+			name: shoppingItem.name,
+			quantity: shoppingItem.quantity,
+			unit: shoppingItem.unit,
+			// Can be changed later
+			location: 'cupboard',
+			// Today + the days the ingredient usually lasts, or 7 if the ingredient no longer exists
+			expiresAt: daysFromToday(ingredient ? ingredient.shelfDays : 7),
+			status: 'active',
+			addedAt: new Date()
+		}
+
+		let result = await database.collection('products').insertOne(product)
+		product._id = result.insertedId
+		products.push(product)
+	}
+
+	let checkedItemIds = checkedItems.map(shoppingItem => shoppingItem._id)
+	await database.collection('shoppingItems').deleteMany({ _id: { $in: checkedItemIds }, userId })
+
+	sendJson(response, 201, products)
 }
 
 // Helpers
