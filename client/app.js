@@ -7,6 +7,9 @@ async function main() {
 	for (let button of document.querySelectorAll('nav button'))
 		button.addEventListener('click', () => showScreen(button.dataset.screen))
 
+	// Back button of a recipe
+	document.querySelector('#recipes .back').addEventListener('click', loadSuggestions)
+
 	// If the token saved from the last time is still valid, the user goes straight to the pantry
 	try {
 		await request('GET', '/api/sessions')
@@ -27,6 +30,121 @@ function showScreen(name) {
 
 	// The menu is only for logged in users
 	document.querySelector('nav').hidden = name == 'login'
+
+	// Load the screen's data
+	if (name == 'recipes')
+		loadSuggestions()
+}
+
+// Recipes
+// Most urgent recipes first
+async function loadSuggestions() {
+	let screen = document.querySelector('#recipes')
+	let list = screen.querySelector('.list')
+	let notice = screen.querySelector('.notice')
+
+	// Show the list
+	screen.querySelector('.suggestions').hidden = false
+	screen.querySelector('.detail').hidden = true
+
+	let suggestions
+	try {
+		suggestions = await request('GET', '/api/recipes/suggestions')
+	} catch (error) {
+		list.replaceChildren()
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	// Cleared here so cards don't repeat
+	list.replaceChildren()
+	notice.textContent = 'Add products to your pantry to get recipe suggestions.'
+	notice.hidden = suggestions.length > 0
+
+	for (let recipe of suggestions)
+		list.append(createRecipeCard(recipe))
+}
+
+// Fills one recipe card
+function createRecipeCard(recipe) {
+	let card = document.querySelector('#recipe-card').content.cloneNode(true)
+
+	card.querySelector('.title').textContent = recipe.title
+	card.querySelector('.details').textContent = formatDetails(recipe)
+
+	// Products used
+	for (let product of recipe.usedProducts) {
+		let item = document.createElement('li')
+		item.textContent = `${product.name} · expires ${formatDate(product.expiresAt)}`
+		card.querySelector('.products').append(item)
+	}
+
+	// Click opens the recipe
+	card.querySelector('.card').addEventListener('click', () => loadRecipe(recipe._id))
+
+	return card
+}
+
+// Shows one recipe
+async function loadRecipe(id) {
+	let screen = document.querySelector('#recipes')
+	let detail = screen.querySelector('.detail')
+
+	let recipe
+	try {
+		recipe = await request('GET', '/api/recipes/' + id)
+	} catch (error) {
+		let notice = screen.querySelector('.notice')
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	detail.querySelector('.title').textContent = recipe.title
+	detail.querySelector('.details').textContent = formatDetails(recipe)
+
+	// Clear the last recipe
+	let ingredients = detail.querySelector('.ingredients')
+	ingredients.replaceChildren()
+	for (let ingredient of recipe.ingredients) {
+		let item = document.createElement('li')
+		// "3 Eggs" or "200 g Pasta"
+		let unit = ingredient.unit == 'unit' ? '' : ingredient.unit + ' '
+		item.textContent = `${ingredient.amount} ${unit}${ingredient.name}`
+
+		let label = document.createElement('span')
+		label.textContent = ingredient.atHome ? 'At home' : 'To buy'
+		label.className = ingredient.atHome ? 'home' : 'buy'
+		item.append(label)
+
+		ingredients.append(item)
+	}
+
+	let steps = detail.querySelector('.steps')
+	steps.replaceChildren()
+	for (let step of recipe.steps) {
+		let item = document.createElement('li')
+		item.textContent = step
+		steps.append(item)
+	}
+
+	// Show the recipe
+	screen.querySelector('.suggestions').hidden = true
+	detail.hidden = false
+	// Start at the top
+	document.querySelector('main').scrollTop = 0
+}
+
+// "25 min · 2 servings"
+function formatDetails(recipe) {
+	let servings = recipe.servings == 1 ? 'serving' : 'servings'
+	return `${recipe.minutes} min · ${recipe.servings} ${servings}`
+}
+
+// "2026-12-22T00:00:00.000Z" → "22 Dec 2026" (UTC)
+function formatDate(date) {
+	return new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 // Sends a request to the server and returns the JSON it answers.
