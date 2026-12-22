@@ -464,6 +464,83 @@ main {
 
 /* Shopping list screen */
 #shopping {
+	/* Add form, in one line */
+	form {
+		margin-bottom: 24px;
+		padding: 24px;
+		display: grid;
+		grid-template-columns: 2fr 1fr 1fr auto;
+		align-items: end;
+		gap: 12px 16px;
+		border-radius: 12px;
+		background: white;
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+
+		label {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			font-size: 14px;
+			color: var(--grey);
+		}
+
+		input,
+		select {
+			padding: 10px;
+			border: 1px solid rgb(0 0 0 / 0.2);
+			border-radius: 8px;
+			font: inherit;
+			color: var(--text);
+			background: white;
+		}
+
+		/* The suggestions float under the input */
+		.search {
+			position: relative;
+
+			.suggestions {
+				position: absolute;
+				top: 100%;
+				left: 0;
+				right: 0;
+				z-index: 1;
+				margin: 4px 0 0;
+				padding: 4px;
+				list-style: none;
+				border: 1px solid rgb(0 0 0 / 0.2);
+				border-radius: 8px;
+				background: white;
+				box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+
+				li {
+					padding: 8px 10px;
+					border-radius: 6px;
+					cursor: pointer;
+
+					&:hover {
+						background: var(--cream);
+					}
+				}
+			}
+		}
+
+		button {
+			padding: 10px 16px;
+			border: 2px solid var(--green);
+			border-radius: 8px;
+			font: inherit;
+			color: white;
+			background: var(--green);
+			cursor: pointer;
+		}
+
+		/* Takes the whole line */
+		.error {
+			grid-column: 1 / -1;
+			margin: 0;
+			color: var(--red);
+		}
+	}
 	.items {
 		margin: 0;
 		padding: 0;

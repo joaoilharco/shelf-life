@@ -20,6 +20,11 @@ async function main() {
 	// Back button of a recipe
 	document.querySelector('#recipes .back').addEventListener('click', loadSuggestions)
 
+	// Form to add a shopping item
+	let shoppingForm = document.querySelector('#shopping form')
+	shoppingForm.elements.search.addEventListener('input', searchIngredients)
+	shoppingForm.addEventListener('submit', addShoppingItem)
+
 	// If the token saved from the last time is still valid, the user goes straight to the pantry
 	try {
 		let user = await request('GET', '/api/sessions')
@@ -41,6 +46,10 @@ function showScreen(name) {
 
 	// The menu is only for logged in users
 	document.querySelector('nav').hidden = name == 'login'
+
+	// Empty both forms, so no old ingredient stays chosen
+	closeProductForm()
+	resetShoppingForm()
 
 	// Load the screen's data
 	if (name == 'pantry')
@@ -239,8 +248,9 @@ function closeProductForm() {
 }
 
 // Runs at each letter typed: asks the server for the ingredients with that text and shows them under the input
-async function searchIngredients() {
-	let form = document.querySelector('#pantry form')
+async function searchIngredients(event) {
+	// The pantry form or the shopping form
+	let form = event.target.form
 	let suggestions = form.querySelector('.suggestions')
 	let search = form.elements.search.value.trim()
 
@@ -267,7 +277,7 @@ async function searchIngredients() {
 	for (let ingredient of ingredients) {
 		let item = document.createElement('li')
 		item.textContent = ingredient.name
-		item.addEventListener('click', () => chooseIngredient(ingredient))
+		item.addEventListener('click', () => chooseIngredient(form, ingredient))
 		suggestions.append(item)
 	}
 
@@ -275,15 +285,15 @@ async function searchIngredients() {
 }
 
 // The user clicked an ingredient: its name goes into the input and the expiry date is suggested
-function chooseIngredient(ingredient) {
-	let form = document.querySelector('#pantry form')
-
+function chooseIngredient(form, ingredient) {
 	chosenIngredient = ingredient
 	form.elements.search.value = ingredient.name
 	form.querySelector('.suggestions').hidden = true
 
 	// Today + the days the ingredient usually lasts. The user can still change it.
-	form.elements.expiresAt.value = getDateFromToday(ingredient.shelfDays)
+	// Only the pantry form has a date.
+	if (form.elements.expiresAt)
+		form.elements.expiresAt.value = getDateFromToday(ingredient.shelfDays)
 }
 
 async function addProduct(event) {
@@ -518,6 +528,47 @@ async function checkShoppingItem(id, checkbox) {
 	}
 
 	loadShoppingItems()
+}
+
+// Adds an item to the list
+async function addShoppingItem(event) {
+	// Without this the form would reload the page
+	event.preventDefault()
+
+	let form = event.target
+	let errorText = form.querySelector('.error')
+
+	if (!chosenIngredient) {
+		errorText.textContent = 'Choose an ingredient from the list'
+		errorText.hidden = false
+		return
+	}
+
+	let fields = {
+		ingredientId: chosenIngredient._id,
+		quantity: Number(form.elements.quantity.value),
+		unit: form.elements.unit.value
+	}
+
+	try {
+		await request('POST', '/api/shopping', fields)
+	} catch (error) {
+		errorText.textContent = error.message
+		errorText.hidden = false
+		return
+	}
+
+	// Ready for the next item
+	resetShoppingForm()
+	loadShoppingItems()
+}
+
+function resetShoppingForm() {
+	let form = document.querySelector('#shopping form')
+	form.reset()
+	form.querySelector('.suggestions').hidden = true
+	form.querySelector('.error').hidden = true
+	chosenIngredient = null
 }
 
 // "2026-12-22T00:00:00.000Z" → "22 Dec 2026" (UTC)
