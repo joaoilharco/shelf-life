@@ -25,10 +25,23 @@
 body {
 	margin: 0;
 	height: 100vh;
+	/* Space for the title bar */
+	padding-top: 36px;
 	display: flex;
 	font-family: system-ui, sans-serif;
 	color: var(--text);
 	background: var(--cream);
+}
+
+/* Replaces the Windows title bar. app-region: drag lets the user move the window by it. */
+.titlebar {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 36px;
+	background: var(--green);
+	app-region: drag;
 }
 
 /* Menu on the left */

@@ -16,7 +16,15 @@ function createWindow() {
 		height: 750,
 		minWidth: 700,
 		minHeight: 500,
-		title: 'Shelf Life'
+		title: 'Shelf Life',
+		// Hides the Windows title bar, but keeps its buttons (minimize, maximize, close) on top of the page.
+		// The colour and the height are the same as .titlebar in style.css.
+		titleBarStyle: 'hidden',
+		titleBarOverlay: {
+			color: '#1f4a33',
+			symbolColor: '#ffffff',
+			height: 36
+		}
 	})
 
 	window.removeMenu()
