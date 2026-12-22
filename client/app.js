@@ -4,15 +4,19 @@ const SERVER = 'http://localhost:3000'
 // Startup
 async function main() {
 	// Each menu button opens the screen named in its data-screen attribute
-	for (let button of document.querySelectorAll('nav button'))
+	for (let button of document.querySelectorAll('nav button[data-screen]'))
 		button.addEventListener('click', () => showScreen(button.dataset.screen))
+
+	document.querySelector('#login form').addEventListener('submit', login)
+	document.querySelector('nav .logout').addEventListener('click', logout)
 
 	// Back button of a recipe
 	document.querySelector('#recipes .back').addEventListener('click', loadSuggestions)
 
 	// If the token saved from the last time is still valid, the user goes straight to the pantry
 	try {
-		await request('GET', '/api/sessions')
+		let user = await request('GET', '/api/sessions')
+		showUsername(user.username)
 		showScreen('pantry')
 	} catch {
 		showScreen('login')
@@ -34,6 +38,54 @@ function showScreen(name) {
 	// Load the screen's data
 	if (name == 'recipes')
 		loadSuggestions()
+}
+
+// Login
+// "Log in" sends the username and password to /api/sessions, "Create account" sends them to /api/users.
+// Both answer with a token, which is saved so the user stays logged in when the app is opened again.
+async function login(event) {
+	// Without this the form would reload the page
+	event.preventDefault()
+
+	let form = event.target
+	let errorText = form.querySelector('.error')
+	let fields = { username: form.username.value, password: form.password.value }
+
+	// event.submitter is the button that was clicked
+	let path = event.submitter.value == 'signup' ? '/api/users' : '/api/sessions'
+
+	let user
+	try {
+		user = await request('POST', path, fields)
+	} catch (error) {
+		// E.g. "Wrong username or password" or "That username is already taken"
+		errorText.textContent = error.message
+		errorText.hidden = false
+		return
+	}
+
+	localStorage.setItem('token', user.token)
+	form.reset()
+	errorText.hidden = true
+	showUsername(user.username)
+	showScreen('pantry')
+}
+
+// The server deletes the session, and the app forgets the token
+async function logout() {
+	try {
+		await request('DELETE', '/api/sessions')
+	} catch {
+		// Even if the server can't be reached, the user leaves on this computer
+	}
+
+	localStorage.removeItem('token')
+	showScreen('login')
+}
+
+// The name at the bottom of the menu
+function showUsername(username) {
+	document.querySelector('nav .username').textContent = username
 }
 
 // Recipes

@@ -56,6 +56,17 @@ nav {
 			background: var(--green-light);
 		}
 	}
+
+	/* margin-top: auto pushes it to the bottom of the menu */
+	.account {
+		margin-top: auto;
+
+		.username {
+			margin: 0 0 4px 12px;
+			font-size: 14px;
+			opacity: 0.8;
+		}
+	}
 }
 
 /* The open screen */
@@ -68,6 +79,60 @@ main {
 		margin: 0;
 		font-family: Georgia, serif;
 		font-size: 32px;
+	}
+}
+
+/* Login screen: a white box in the middle */
+#login form {
+	max-width: 360px;
+	margin: 60px auto;
+	padding: 32px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	border-radius: 12px;
+	background: white;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+
+	.intro {
+		margin: 0 0 8px;
+		color: var(--grey);
+	}
+
+	label {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 14px;
+		color: var(--grey);
+	}
+
+	input {
+		padding: 10px;
+		border: 1px solid rgb(0 0 0 / 0.2);
+		border-radius: 8px;
+		font: inherit;
+		color: var(--text);
+	}
+
+	.error {
+		margin: 0;
+		color: #b3261e;
+	}
+
+	button {
+		padding: 10px;
+		border: 2px solid var(--green);
+		border-radius: 8px;
+		font: inherit;
+		color: white;
+		background: var(--green);
+		cursor: pointer;
+
+		&.secondary {
+			color: var(--green);
+			background: white;
+		}
 	}
 }
 

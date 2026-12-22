@@ -12,12 +12,36 @@
 			<button data-screen="pantry">Pantry</button>
 			<button data-screen="recipes">Recipes</button>
 			<button data-screen="shopping">Shopping list</button>
+
+			<!-- At the bottom of the menu: who is logged in -->
+			<div class="account">
+				<p class="username"></p>
+				<button class="logout">Log out</button>
+			</div>
 		</nav>
 
 		<main>
 			<!-- Each screen is a section. Only one is visible at a time, the others have the "hidden" attribute. -->
 			<section class="screen" id="login" hidden>
-				<h2>Log in</h2>
+				<!-- The same form logs in or creates an account, depending on the button clicked -->
+				<form>
+					<h2>Shelf Life</h2>
+					<p class="intro">Log in to see your pantry, or create an account.</p>
+
+					<label>
+						Username
+						<input name="username" required>
+					</label>
+					<label>
+						Password
+						<input name="password" type="password" required>
+					</label>
+
+					<p class="error" hidden></p>
+
+					<button type="submit" value="login">Log in</button>
+					<button type="submit" value="signup" class="secondary">Create account</button>
+				</form>
 			</section>
 
 			<section class="screen" id="pantry" hidden>
