@@ -5,6 +5,8 @@
 	--cream: #fdf9ef;
 	--text: #1d1d1b;
 	--grey: #5b5b57;
+	--red: #b3261e;
+	--orange: #c77700;
 }
 
 * {
@@ -80,6 +82,18 @@ main {
 		font-family: Georgia, serif;
 		font-size: 32px;
 	}
+
+	/* Text under the title, and the box for messages like "Your pantry is empty" */
+	.intro {
+		margin: 8px 0 24px;
+		color: var(--grey);
+	}
+
+	.notice {
+		padding: 16px;
+		border-radius: 12px;
+		background: white;
+	}
 }
 
 /* Login screen: a white box in the middle */
@@ -117,7 +131,7 @@ main {
 
 	.error {
 		margin: 0;
-		color: #b3261e;
+		color: var(--red);
 	}
 
 	button {
@@ -136,19 +150,95 @@ main {
 	}
 }
 
-/* Recipes screen */
-#recipes {
-	.intro {
-		margin: 8px 0 24px;
-		color: var(--grey);
+/* Pantry screen */
+#pantry {
+	.products {
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		list-style: none;
 	}
 
-	.notice {
-		padding: 16px;
+	/* The coloured bar on the left shows how urgent the product is */
+	.product {
+		padding: 16px 20px;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		border-left: 6px solid;
 		border-radius: 12px;
 		background: white;
-	}
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
 
+		/* Takes all the free space, so the rest goes to the right */
+		.info {
+			flex: 1;
+		}
+
+		.name {
+			margin: 0 0 2px;
+			font-family: Georgia, serif;
+			font-size: 18px;
+		}
+
+		.details {
+			margin: 0;
+			font-size: 14px;
+			color: var(--grey);
+		}
+
+		.expiry {
+			margin: 0;
+			font-weight: 600;
+		}
+
+		button {
+			padding: 6px 12px;
+			border: 1px solid var(--grey);
+			border-radius: 8px;
+			font: inherit;
+			font-size: 14px;
+			color: var(--text);
+			background: white;
+			cursor: pointer;
+
+			&:hover {
+				border-color: var(--green);
+				color: var(--green);
+			}
+		}
+
+		/* The 3 colours */
+		&.expired {
+			border-color: var(--red);
+
+			.expiry {
+				color: var(--red);
+			}
+		}
+
+		&.soon {
+			border-color: var(--orange);
+
+			.expiry {
+				color: var(--orange);
+			}
+		}
+
+		&.ok {
+			border-color: var(--green);
+
+			.expiry {
+				color: var(--green);
+			}
+		}
+	}
+}
+
+/* Recipes screen */
+#recipes {
 	/* As many 260px columns as fit */
 	.list {
 		display: grid;

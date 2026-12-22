@@ -36,6 +36,8 @@ function showScreen(name) {
 	document.querySelector('nav').hidden = name == 'login'
 
 	// Load the screen's data
+	if (name == 'pantry')
+		loadProducts()
 	if (name == 'recipes')
 		loadSuggestions()
 }
@@ -86,6 +88,99 @@ async function logout() {
 // The name at the bottom of the menu
 function showUsername(username) {
 	document.querySelector('nav .username').textContent = username
+}
+
+// Pantry
+// The user's products, the server already sends them with the ones that expire first at the top
+async function loadProducts() {
+	let screen = document.querySelector('#pantry')
+	let list = screen.querySelector('.products')
+	let notice = screen.querySelector('.notice')
+
+	let products
+	try {
+		products = await request('GET', '/api/products')
+	} catch (error) {
+		list.replaceChildren()
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	// Cleared here so rows don't repeat
+	list.replaceChildren()
+	notice.textContent = 'Your pantry is empty. Add the products you have at home.'
+	notice.hidden = products.length > 0
+
+	for (let product of products)
+		list.append(createProductRow(product))
+}
+
+// Fills one product row
+function createProductRow(product) {
+	let row = document.querySelector('#product-row').content.cloneNode(true)
+	let item = row.querySelector('.product')
+	let daysLeft = getDaysLeft(product.expiresAt)
+
+	// The 3 colours: expired or expires today, expires in the next 3 days, still ok
+	if (daysLeft <= 0)
+		item.classList.add('expired')
+	else if (daysLeft <= 3)
+		item.classList.add('soon')
+	else
+		item.classList.add('ok')
+
+	// "1 l · Fridge" or "6 units · Cupboard"
+	let unit = product.unit
+	if (unit == 'unit' && product.quantity != 1)
+		unit = 'units'
+	let location = product.location[0].toUpperCase() + product.location.slice(1)
+
+	row.querySelector('.name').textContent = product.name
+	row.querySelector('.details').textContent = `${product.quantity} ${unit} · ${location}`
+	row.querySelector('.expiry').textContent = formatDaysLeft(daysLeft)
+
+	// Finished: it ran out and goes to the shopping list. Wasted: it was thrown away.
+	row.querySelector('.finish').addEventListener('click', () => changeProductStatus(product._id, 'finish'))
+	row.querySelector('.waste').addEventListener('click', () => changeProductStatus(product._id, 'waste'))
+
+	return row
+}
+
+// action is "finish" or "waste", the end of the route: /api/products/<id>/finish or /api/products/<id>/waste
+async function changeProductStatus(id, action) {
+	try {
+		await request('POST', `/api/products/${id}/${action}`)
+	} catch (error) {
+		let notice = document.querySelector('#pantry .notice')
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	// The product left the pantry, so the list is loaded again
+	loadProducts()
+}
+
+// Days from today until the date: 0 is today, negative means it already expired.
+// The dates are saved at midnight (UTC), so today is counted from midnight too.
+function getDaysLeft(date) {
+	let today = new Date()
+	today.setUTCHours(0, 0, 0, 0)
+	return Math.round((new Date(date) - today) / (24 * 60 * 60 * 1000))
+}
+
+// 2 → "2 days left", 0 → "Expires today", -3 → "Expired 3 days ago"
+function formatDaysLeft(days) {
+	if (days < -1)
+		return `Expired ${-days} days ago`
+	if (days == -1)
+		return 'Expired yesterday'
+	if (days == 0)
+		return 'Expires today'
+	if (days == 1)
+		return 'Expires tomorrow'
+	return `${days} days left`
 }
 
 // Recipes

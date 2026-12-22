@@ -46,6 +46,22 @@
 
 			<section class="screen" id="pantry" hidden>
 				<h2>My pantry</h2>
+				<p class="intro">What expires first is at the top.</p>
+				<p class="notice" hidden></p>
+				<ul class="products"></ul>
+
+				<!-- Row copied for each product. Its colour comes from the class expired, soon or ok. -->
+				<template id="product-row">
+					<li class="product">
+						<div class="info">
+							<h3 class="name"></h3>
+							<p class="details"></p>
+						</div>
+						<p class="expiry"></p>
+						<button class="finish">Finished</button>
+						<button class="waste">Wasted</button>
+					</li>
+				</template>
 			</section>
 
 			<section class="screen" id="recipes" hidden>
