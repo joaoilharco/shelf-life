@@ -193,7 +193,52 @@
 			</section>
 
 			<section class="screen" id="shopping" hidden>
-				<h2>Shopping list</h2>
+				<div class="header">
+					<h2>Shopping list</h2>
+					<button class="move">Move bought items to pantry</button>
+				</div>
+				<p class="intro">Tick what you bought. Ticked items go to the bottom.</p>
+
+				<!-- Add an item -->
+				<form>
+					<div class="search">
+						<label>
+							Ingredient
+							<input name="search" placeholder="Start typing, e.g. milk" autocomplete="off" required>
+						</label>
+						<ul class="suggestions" hidden></ul>
+					</div>
+					<label>
+						Quantity
+						<input name="quantity" type="number" min="0" step="any" value="1" required>
+					</label>
+					<label>
+						Unit
+						<select name="unit">
+							<option value="unit">units</option>
+							<option value="g">g</option>
+							<option value="kg">kg</option>
+							<option value="ml">ml</option>
+							<option value="l">l</option>
+						</select>
+					</label>
+					<button type="submit">Add</button>
+					<p class="error" hidden></p>
+				</form>
+
+				<p class="notice" hidden></p>
+				<ul class="items"></ul>
+
+				<!-- Row copied for each item -->
+				<template id="shopping-row">
+					<li class="item">
+						<label>
+							<input type="checkbox">
+							<span class="name"></span>
+						</label>
+						<span class="amount"></span>
+					</li>
+				</template>
 			</section>
 		</main>
 	</body>
