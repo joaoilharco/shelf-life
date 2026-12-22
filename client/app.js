@@ -24,6 +24,7 @@ async function main() {
 	let shoppingForm = document.querySelector('#shopping form')
 	shoppingForm.elements.search.addEventListener('input', searchIngredients)
 	shoppingForm.addEventListener('submit', addShoppingItem)
+	document.querySelector('#shopping .move').addEventListener('click', moveToPantry)
 
 	// If the token saved from the last time is still valid, the user goes straight to the pantry
 	try {
@@ -561,6 +562,27 @@ async function addShoppingItem(event) {
 	// Ready for the next item
 	resetShoppingForm()
 	loadShoppingItems()
+}
+
+// Moves ticked items to the pantry
+async function moveToPantry() {
+	let notice = document.querySelector('#shopping .notice')
+
+	let products
+	try {
+		products = await request('POST', '/api/shopping/buy')
+	} catch (error) {
+		// E.g. "Check the items you bought first"
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	// After loading, so the message isn't hidden
+	await loadShoppingItems()
+	let items = products.length == 1 ? 'item' : 'items'
+	notice.textContent = `${products.length} ${items} moved to your pantry.`
+	notice.hidden = false
 }
 
 function resetShoppingForm() {

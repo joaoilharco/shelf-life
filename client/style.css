@@ -464,6 +464,23 @@ main {
 
 /* Shopping list screen */
 #shopping {
+	/* Title left, button right */
+	.header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.move {
+		padding: 10px 16px;
+		border: 2px solid var(--green);
+		border-radius: 8px;
+		font: inherit;
+		color: white;
+		background: var(--green);
+		cursor: pointer;
+	}
+
 	/* Add form, in one line */
 	form {
 		margin-bottom: 24px;
