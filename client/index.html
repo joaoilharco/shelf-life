@@ -8,7 +8,12 @@
 	</head>
 	<body>
 		<!-- Our own title bar. The window buttons are drawn on top of it by Electron (see main.js). -->
-		<div class="titlebar"></div>
+		<div class="titlebar">
+			<div class="history" hidden>
+				<button class="previous" aria-label="Go back">←</button>
+				<button class="next" aria-label="Go forward">→</button>
+			</div>
+		</div>
 
 		<nav>
 			<h1>Shelf Life</h1>

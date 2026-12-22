@@ -3,9 +3,14 @@ const SERVER = 'http://10.17.0.188:3000'
 
 // Startup
 async function main() {
+	// The arrows of the title bar. They change the URL, and popstate runs when that happens.
+	document.querySelector('.titlebar .previous').addEventListener('click', () => history.back())
+	document.querySelector('.titlebar .next').addEventListener('click', () => history.forward())
+	window.addEventListener('popstate', showCurrentUrl)
+
 	// Each menu button opens the screen named in its data-screen attribute
 	for (let button of document.querySelectorAll('nav button[data-screen]'))
-		button.addEventListener('click', () => showScreen(button.dataset.screen))
+		button.addEventListener('click', () => openUrl('#' + button.dataset.screen))
 
 	document.querySelector('#login form').addEventListener('submit', login)
 	document.querySelector('nav .logout').addEventListener('click', logout)
@@ -18,7 +23,7 @@ async function main() {
 	form.addEventListener('submit', addProduct)
 
 	// Back button of a recipe
-	document.querySelector('#recipes .back').addEventListener('click', loadSuggestions)
+	document.querySelector('#recipes .back').addEventListener('click', () => openUrl('#recipes'))
 
 	// Form to add a shopping item
 	let shoppingForm = document.querySelector('#shopping form')
@@ -30,14 +35,38 @@ async function main() {
 	try {
 		let user = await request('GET', '/api/sessions')
 		showUsername(user.username)
-		showScreen('pantry')
+		openFirstScreen()
 	} catch {
 		showScreen('login')
 	}
 }
 
+// Each screen has its own URL: #pantry, #recipes, #recipes/<id> and #shopping.
+// pushState adds the new URL to the history, so the user can go back to the one before.
+function openUrl(url) {
+	if (location.hash != url)
+		history.pushState(null, '', url)
+	showCurrentUrl()
+}
+
+// After logging in. replaceState changes the URL without adding a new one to the history.
+function openFirstScreen() {
+	history.replaceState(null, '', '#pantry')
+	showCurrentUrl()
+}
+
+// Shows the screen of the URL, e.g. "#recipes/123" is the screen "recipes" with the recipe "123"
+function showCurrentUrl() {
+	// After logging out, going back can't open the screens again
+	if (!localStorage.getItem('token'))
+		return showScreen('login')
+
+	let [name, recipeId] = location.hash.slice(1).split('/')
+	showScreen(name, recipeId)
+}
+
 // The app is a single page: changing screen shows one section and hides all the others
-function showScreen(name) {
+function showScreen(name, recipeId) {
 	for (let screen of document.querySelectorAll('.screen'))
 		screen.hidden = screen.id != name
 
@@ -47,6 +76,7 @@ function showScreen(name) {
 
 	// The menu is only for logged in users
 	document.querySelector('nav').hidden = name == 'login'
+	document.querySelector('.titlebar .history').hidden = name == 'login'
 
 	// Empty both forms, so no old ingredient stays chosen
 	closeProductForm()
@@ -55,7 +85,9 @@ function showScreen(name) {
 	// Load the screen's data
 	if (name == 'pantry')
 		loadProducts()
-	if (name == 'recipes')
+	if (name == 'recipes' && recipeId)
+		loadRecipe(recipeId)
+	if (name == 'recipes' && !recipeId)
 		loadSuggestions()
 	if (name == 'shopping')
 		loadShoppingItems()
@@ -89,7 +121,7 @@ async function login(event) {
 	form.reset()
 	errorText.hidden = true
 	showUsername(user.username)
-	showScreen('pantry')
+	openFirstScreen()
 }
 
 // The server deletes the session, and the app forgets the token
@@ -408,7 +440,7 @@ function createRecipeCard(recipe) {
 	}
 
 	// Click opens the recipe
-	card.querySelector('.card').addEventListener('click', () => loadRecipe(recipe._id))
+	card.querySelector('.card').addEventListener('click', () => openUrl('#recipes/' + recipe._id))
 
 	return card
 }

@@ -42,6 +42,32 @@ body {
 	height: 36px;
 	background: var(--green);
 	app-region: drag;
+
+	/* Starts where the menu ends. no-drag, because a draggable area can't be clicked. */
+	.history {
+		height: 100%;
+		margin-left: 220px;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		app-region: no-drag;
+		width: fit-content;
+	}
+
+	button {
+		width: 32px;
+		height: 28px;
+		border: none;
+		border-radius: 8px;
+		font: inherit;
+		color: white;
+		background: none;
+		cursor: pointer;
+
+		&:hover {
+			background: var(--green-light);
+		}
+	}
 }
 
 /* Menu on the left */
