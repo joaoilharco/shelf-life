@@ -114,8 +114,50 @@
 							<p class="details"></p>
 						</div>
 						<p class="expiry"></p>
+						<button class="edit">Edit</button>
 						<button class="finish">Finished</button>
 						<button class="waste">Wasted</button>
+
+						<!-- Edit the product. Using part of it is lowering the quantity left. -->
+						<form hidden>
+							<label>
+								Name
+								<input name="name" required>
+							</label>
+							<label>
+								Quantity left
+								<input name="quantity" type="number" min="0" step="any" required>
+							</label>
+							<label>
+								Unit
+								<select name="unit">
+									<option value="unit">units</option>
+									<option value="g">g</option>
+									<option value="kg">kg</option>
+									<option value="ml">ml</option>
+									<option value="l">l</option>
+								</select>
+							</label>
+							<label>
+								Location
+								<select name="location">
+									<option value="fridge">Fridge</option>
+									<option value="freezer">Freezer</option>
+									<option value="cupboard">Cupboard</option>
+								</select>
+							</label>
+							<label>
+								Expires on
+								<input name="expiresAt" type="date" required>
+							</label>
+
+							<p class="error" hidden></p>
+
+							<div class="buttons">
+								<button type="submit">Save</button>
+								<button type="button" class="cancel">Cancel</button>
+							</div>
+						</form>
 					</li>
 				</template>
 			</section>

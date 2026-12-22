@@ -277,6 +277,7 @@ main {
 	.product {
 		padding: 16px 20px;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 16px;
 		border-left: 6px solid;
@@ -306,7 +307,8 @@ main {
 			font-weight: 600;
 		}
 
-		button {
+		/* Only the Edit, Finished and Wasted buttons, not the ones inside the form */
+		> button {
 			padding: 6px 12px;
 			border: 1px solid var(--grey);
 			border-radius: 8px;
@@ -320,6 +322,17 @@ main {
 				border-color: var(--green);
 				color: var(--green);
 			}
+		}
+
+		/* The edit form uses the same style as the add form above, but takes a whole line
+		   of its own under the product (flex-wrap) and has no box of its own */
+		form {
+			flex-basis: 100%;
+			margin: 0;
+			padding: 16px 0 0;
+			border-top: 1px solid rgb(0 0 0 / 0.1);
+			border-radius: 0;
+			box-shadow: none;
 		}
 
 		/* The 3 colours */

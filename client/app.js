@@ -151,7 +151,55 @@ function createProductRow(product) {
 	row.querySelector('.finish').addEventListener('click', () => changeProductStatus(product._id, 'finish'))
 	row.querySelector('.waste').addEventListener('click', () => changeProductStatus(product._id, 'waste'))
 
+	// Each row has its own edit form, hidden until "Edit" is clicked
+	let form = row.querySelector('form')
+	row.querySelector('.edit').addEventListener('click', () => openEditForm(form, product))
+	form.querySelector('.cancel').addEventListener('click', () => form.hidden = true)
+	form.addEventListener('submit', event => saveProduct(event, product._id))
+
 	return row
+}
+
+// The form starts with the product's values, so the user only changes what they want
+function openEditForm(form, product) {
+	// form.elements.name and not form.name, because form.name is the name of the form itself
+	form.elements.name.value = product.name
+	form.elements.quantity.value = product.quantity
+	form.elements.unit.value = product.unit
+	form.elements.location.value = product.location
+	// "2026-12-29T00:00:00.000Z" → "2026-12-29", the way the date input wants it
+	form.elements.expiresAt.value = product.expiresAt.slice(0, 10)
+
+	form.querySelector('.error').hidden = true
+	form.hidden = false
+}
+
+// PATCH /api/products/<id> with the new values
+async function saveProduct(event, id) {
+	// Without this the form would reload the page
+	event.preventDefault()
+
+	let form = event.target
+	let fields = {
+		name: form.elements.name.value,
+		quantity: Number(form.elements.quantity.value),
+		unit: form.elements.unit.value,
+		location: form.elements.location.value,
+		expiresAt: form.elements.expiresAt.value
+	}
+
+	try {
+		await request('PATCH', '/api/products/' + id, fields)
+	} catch (error) {
+		// E.g. "Quantity must be a number above 0": if it ran out, the user clicks "Finished" instead
+		let errorText = form.querySelector('.error')
+		errorText.textContent = error.message
+		errorText.hidden = false
+		return
+	}
+
+	// The date may have changed, so the order and the colours are loaded again
+	loadProducts()
 }
 
 // action is "finish" or "waste", the end of the route: /api/products/<id>/finish or /api/products/<id>/waste
