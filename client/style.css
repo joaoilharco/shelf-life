@@ -13,9 +13,10 @@
 	box-sizing: border-box;
 }
 
-/* Without this, "display: flex" below would show the menu even when it has the hidden attribute */
+/* Without this, a "display: flex" or "display: grid" below would show an element even when it has the hidden attribute.
+   !important makes it win even against more specific rules like "#pantry form". */
 [hidden] {
-	display: none;
+	display: none !important;
 }
 
 body {
@@ -152,6 +153,117 @@ main {
 
 /* Pantry screen */
 #pantry {
+	/* Title on the left, "+ Add product" on the right */
+	.header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.open-form,
+	.buttons button {
+		padding: 10px 16px;
+		border: 2px solid var(--green);
+		border-radius: 8px;
+		font: inherit;
+		color: white;
+		background: var(--green);
+		cursor: pointer;
+	}
+
+	/* Form to add a product: 3 columns */
+	form {
+		margin-bottom: 24px;
+		padding: 24px;
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 12px 16px;
+		border-radius: 12px;
+		background: white;
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+
+		/* These take the whole width */
+		h3,
+		.search,
+		.error,
+		.buttons {
+			grid-column: 1 / -1;
+		}
+
+		h3 {
+			margin: 0;
+			font-family: Georgia, serif;
+		}
+
+		/* The name takes 2 columns, the date the third one */
+		> label:first-of-type {
+			grid-column: span 2;
+		}
+
+		label {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			font-size: 14px;
+			color: var(--grey);
+		}
+
+		input,
+		select {
+			padding: 10px;
+			border: 1px solid rgb(0 0 0 / 0.2);
+			border-radius: 8px;
+			font: inherit;
+			color: var(--text);
+			background: white;
+		}
+
+		/* The suggestions float over the rest of the form, right under the input */
+		.search {
+			position: relative;
+
+			.suggestions {
+				position: absolute;
+				top: 100%;
+				left: 0;
+				right: 0;
+				z-index: 1;
+				margin: 4px 0 0;
+				padding: 4px;
+				list-style: none;
+				border: 1px solid rgb(0 0 0 / 0.2);
+				border-radius: 8px;
+				background: white;
+				box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+
+				li {
+					padding: 8px 10px;
+					border-radius: 6px;
+					cursor: pointer;
+
+					&:hover {
+						background: var(--cream);
+					}
+				}
+			}
+		}
+
+		.error {
+			margin: 0;
+			color: var(--red);
+		}
+
+		.buttons {
+			display: flex;
+			gap: 8px;
+
+			.cancel {
+				color: var(--green);
+				background: white;
+			}
+		}
+	}
+
 	.products {
 		margin: 0;
 		padding: 0;

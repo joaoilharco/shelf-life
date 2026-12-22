@@ -10,6 +10,13 @@ async function main() {
 	document.querySelector('#login form').addEventListener('submit', login)
 	document.querySelector('nav .logout').addEventListener('click', logout)
 
+	// Form to add a product
+	let form = document.querySelector('#pantry form')
+	document.querySelector('#pantry .open-form').addEventListener('click', openProductForm)
+	form.querySelector('.cancel').addEventListener('click', closeProductForm)
+	form.elements.search.addEventListener('input', searchIngredients)
+	form.addEventListener('submit', addProduct)
+
 	// Back button of a recipe
 	document.querySelector('#recipes .back').addEventListener('click', loadSuggestions)
 
@@ -160,6 +167,118 @@ async function changeProductStatus(id, action) {
 
 	// The product left the pantry, so the list is loaded again
 	loadProducts()
+}
+
+// Adding a product
+// The ingredient picked from the suggestions. It is null while the user is still typing.
+let chosenIngredient = null
+
+function openProductForm() {
+	let form = document.querySelector('#pantry form')
+	form.hidden = false
+	form.elements.search.focus()
+}
+
+function closeProductForm() {
+	let form = document.querySelector('#pantry form')
+	form.reset()
+	form.hidden = true
+	form.querySelector('.suggestions').hidden = true
+	form.querySelector('.error').hidden = true
+	chosenIngredient = null
+}
+
+// Runs at each letter typed: asks the server for the ingredients with that text and shows them under the input
+async function searchIngredients() {
+	let form = document.querySelector('#pantry form')
+	let suggestions = form.querySelector('.suggestions')
+	let search = form.elements.search.value.trim()
+
+	// The text changed, so the ingredient chosen before no longer counts
+	chosenIngredient = null
+
+	if (search == '') {
+		suggestions.hidden = true
+		return
+	}
+
+	let ingredients
+	try {
+		ingredients = await request('GET', '/api/ingredients?search=' + encodeURIComponent(search))
+	} catch {
+		return
+	}
+
+	// If the user typed more letters while waiting, a newer search is on its way and this one is ignored
+	if (form.elements.search.value.trim() != search)
+		return
+
+	suggestions.replaceChildren()
+	for (let ingredient of ingredients) {
+		let item = document.createElement('li')
+		item.textContent = ingredient.name
+		item.addEventListener('click', () => chooseIngredient(ingredient))
+		suggestions.append(item)
+	}
+
+	suggestions.hidden = ingredients.length == 0
+}
+
+// The user clicked an ingredient: its name goes into the input and the expiry date is suggested
+function chooseIngredient(ingredient) {
+	let form = document.querySelector('#pantry form')
+
+	chosenIngredient = ingredient
+	form.elements.search.value = ingredient.name
+	form.querySelector('.suggestions').hidden = true
+
+	// Today + the days the ingredient usually lasts. The user can still change it.
+	form.elements.expiresAt.value = getDateFromToday(ingredient.shelfDays)
+}
+
+async function addProduct(event) {
+	// Without this the form would reload the page
+	event.preventDefault()
+
+	let form = event.target
+	let errorText = form.querySelector('.error')
+
+	if (!chosenIngredient) {
+		errorText.textContent = 'Choose an ingredient from the list'
+		errorText.hidden = false
+		return
+	}
+
+	// form.elements.name and not form.name, because form.name is the name of the form itself
+	let fields = {
+		ingredientId: chosenIngredient._id,
+		quantity: Number(form.elements.quantity.value),
+		unit: form.elements.unit.value,
+		location: form.elements.location.value,
+		expiresAt: form.elements.expiresAt.value
+	}
+
+	// Without a name the server uses the ingredient name
+	if (form.elements.name.value.trim() != '')
+		fields.name = form.elements.name.value
+
+	try {
+		await request('POST', '/api/products', fields)
+	} catch (error) {
+		errorText.textContent = error.message
+		errorText.hidden = false
+		return
+	}
+
+	closeProductForm()
+	loadProducts()
+}
+
+// 7 → the date 7 days from today, written like the date input wants it: "2026-12-29"
+function getDateFromToday(days) {
+	let date = new Date()
+	date.setUTCDate(date.getUTCDate() + days)
+	return date.toISOString().slice(0, 10)
 }
 
 // Days from today until the date: 0 is today, negative means it already expired.

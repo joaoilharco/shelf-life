@@ -45,8 +45,64 @@
 			</section>
 
 			<section class="screen" id="pantry" hidden>
-				<h2>My pantry</h2>
+				<div class="header">
+					<h2>My pantry</h2>
+					<button class="open-form">+ Add product</button>
+				</div>
 				<p class="intro">What expires first is at the top.</p>
+
+				<!-- Add a product. It only shows after clicking "+ Add product". -->
+				<form hidden>
+					<h3>Add a product</h3>
+
+					<!-- While the user types, the ingredients with that text appear in the list below the input -->
+					<div class="search">
+						<label>
+							Ingredient
+							<input name="search" placeholder="Start typing, e.g. milk" autocomplete="off" required>
+						</label>
+						<ul class="suggestions" hidden></ul>
+					</div>
+
+					<label>
+						Name (optional)
+						<input name="name" placeholder="Same as the ingredient">
+					</label>
+					<label>
+						Expires on
+						<input name="expiresAt" type="date" required>
+					</label>
+					<label>
+						Quantity
+						<input name="quantity" type="number" min="0" step="any" value="1" required>
+					</label>
+					<label>
+						Unit
+						<select name="unit">
+							<option value="unit">units</option>
+							<option value="g">g</option>
+							<option value="kg">kg</option>
+							<option value="ml">ml</option>
+							<option value="l">l</option>
+						</select>
+					</label>
+					<label>
+						Location
+						<select name="location">
+							<option value="fridge">Fridge</option>
+							<option value="freezer">Freezer</option>
+							<option value="cupboard">Cupboard</option>
+						</select>
+					</label>
+
+					<p class="error" hidden></p>
+
+					<div class="buttons">
+						<button type="submit">Add</button>
+						<button type="button" class="cancel">Cancel</button>
+					</div>
+				</form>
+
 				<p class="notice" hidden></p>
 				<ul class="products"></ul>
 
