@@ -1,5 +1,5 @@
-// Address of the Node server. While developing it runs on this computer.
-const SERVER = 'http://localhost:3000'
+// Address of the Node server, running on the group VM (needs the UC VPN).
+const SERVER = 'http://10.17.0.188:3000'
 
 // Startup
 async function main() {
