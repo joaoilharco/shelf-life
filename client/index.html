@@ -25,10 +25,24 @@
 			</section>
 
 			<section class="screen" id="recipes" hidden>
-				<h2>Suggested for you</h2>
-				<p class="intro">Recipes that use what expires first are at the top.</p>
-				<p class="notice" hidden></p>
-				<div class="list"></div>
+				<!-- Suggestion list -->
+				<div class="suggestions">
+					<h2>Suggested for you</h2>
+					<p class="intro">Recipes that use what expires first are at the top.</p>
+					<p class="notice" hidden></p>
+					<div class="list"></div>
+				</div>
+
+				<!-- One recipe -->
+				<div class="detail" hidden>
+					<button class="back">← Back to suggestions</button>
+					<h2 class="title"></h2>
+					<p class="details"></p>
+					<h3>Ingredients</h3>
+					<ul class="ingredients"></ul>
+					<h3>Steps</h3>
+					<ol class="steps"></ol>
+				</div>
 
 				<!-- Card copied for each recipe -->
 				<template id="recipe-card">
