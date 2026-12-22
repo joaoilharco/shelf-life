@@ -47,6 +47,8 @@ function showScreen(name) {
 		loadProducts()
 	if (name == 'recipes')
 		loadSuggestions()
+	if (name == 'shopping')
+		loadShoppingItems()
 }
 
 // Login
@@ -454,6 +456,68 @@ async function loadRecipe(id) {
 function formatDetails(recipe) {
 	let servings = recipe.servings == 1 ? 'serving' : 'servings'
 	return `${recipe.minutes} min · ${recipe.servings} ${servings}`
+}
+
+// Shopping list
+// Unticked items first
+async function loadShoppingItems() {
+	let screen = document.querySelector('#shopping')
+	let list = screen.querySelector('.items')
+	let notice = screen.querySelector('.notice')
+
+	let items
+	try {
+		items = await request('GET', '/api/shopping')
+	} catch (error) {
+		list.replaceChildren()
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	// Cleared here so rows don't repeat
+	list.replaceChildren()
+	notice.textContent = 'Your shopping list is empty.'
+	notice.hidden = items.length > 0
+
+	for (let item of items)
+		list.append(createShoppingRow(item))
+}
+
+// Fills one shopping row
+function createShoppingRow(item) {
+	let row = document.querySelector('#shopping-row').content.cloneNode(true)
+	let checkbox = row.querySelector('input')
+
+	// "2 l" or "6 units"
+	let unit = item.unit
+	if (unit == 'unit' && item.quantity != 1)
+		unit = 'units'
+
+	row.querySelector('.name').textContent = item.name
+	row.querySelector('.amount').textContent = `${item.quantity} ${unit}`
+	checkbox.checked = item.checked
+	row.querySelector('.item').classList.toggle('checked', item.checked)
+
+	checkbox.addEventListener('change', () => checkShoppingItem(item._id, checkbox))
+
+	return row
+}
+
+// Saves the tick and reloads the list
+async function checkShoppingItem(id, checkbox) {
+	try {
+		await request('PATCH', '/api/shopping/' + id, { checked: checkbox.checked })
+	} catch (error) {
+		// Undo the tick
+		checkbox.checked = !checkbox.checked
+		let notice = document.querySelector('#shopping .notice')
+		notice.textContent = error.message
+		notice.hidden = false
+		return
+	}
+
+	loadShoppingItems()
 }
 
 // "2026-12-22T00:00:00.000Z" → "22 Dec 2026" (UTC)
