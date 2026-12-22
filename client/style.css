@@ -43,10 +43,11 @@ body {
 	background: var(--green);
 	app-region: drag;
 
-	/* Starts where the menu ends. no-drag, because a draggable area can't be clicked. */
+	/* In the left corner. On a Mac the window buttons are there, so titlebar-area-x is the space they take (0 on Windows).
+	   no-drag, because a draggable area can't be clicked. */
 	.history {
 		height: 100%;
-		margin-left: 220px;
+		margin-left: calc(env(titlebar-area-x, 0px) + 8px);
 		display: flex;
 		align-items: center;
 		gap: 4px;
@@ -55,14 +56,23 @@ body {
 	}
 
 	button {
-		width: 32px;
+		width: 28px;
 		height: 28px;
+		padding: 6px;
 		border: none;
 		border-radius: 8px;
-		font: inherit;
-		color: white;
 		background: none;
 		cursor: pointer;
+
+		/* Drawn as a line, with no fill */
+		svg {
+			display: block;
+			fill: none;
+			stroke: white;
+			stroke-width: 2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
 
 		&:hover {
 			background: var(--green-light);
